@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>PDF Studio — Espace documentaire</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Navigation PDF Studio">
+      <div class="brand"><div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div><div>PDF<span>Studio</span><small>ESPACE DOCUMENTAIRE</small></div></div>
+      <div class="nav-title">BIBLIOTHÈQUE D'OUTILS <span>11</span></div>
+      <nav id="toolNav" aria-label="Outils PDF"></nav>
+      <div class="sidebar-bottom">
+        <div class="connection"><span id="healthDot" class="dot loading"></span><span id="healthLabel">Vérification du moteur…</span></div>
+        <p>Les documents sont traités sur le serveur qui héberge cette application. Pour un usage professionnel, utilisez uniquement un serveur approuvé.</p>
+      </div>
+    </aside>
+    <div class="main-area">
+      <header class="topbar">
+        <div class="breadcrumb">ESPACE DOCUMENTAIRE <span>/</span> <strong id="topTool">Fusionner des PDF</strong></div>
+        <div class="top-actions"><span class="version">PDF STUDIO <b>2.0</b></span><a href="#security">Confidentialité</a></div>
+      </header>
+      <main class="content">
+        <section class="intro">
+          <div class="eyebrow"><span></span> VOTRE ATELIER DOCUMENTAIRE</div>
+          <h1>Vos documents, <em>maîtrisés.</em></h1>
+          <p>Onze outils pour préparer, convertir et organiser vos fichiers. Sélectionnez une opération à gauche, puis ajoutez vos documents.</p>
+        </section>
+        <section class="workspace" aria-labelledby="toolTitle">
+          <div class="workspace-heading"><div class="active-icon" id="activeIcon" aria-hidden="true">⇄</div><div><div class="overline" id="toolCategory">MANIPULATION PDF</div><h2 id="toolTitle">Fusionner des PDF</h2><p id="toolDescription">Assemblez plusieurs PDF dans l’ordre de votre choix.</p></div></div>
+          <div id="engineWarning" class="engine-warning" role="alert" hidden></div>
+          <div class="step-heading"><span>01</span><div><strong>Importer des documents</strong><small id="acceptedFormats">Fichiers PDF</small></div></div>
+          <div id="dropArea" class="drop-area" tabindex="0" role="button" aria-label="Choisir des fichiers ou déposer des documents">
+            <div class="upload-icon" aria-hidden="true">↑</div>
+            <strong>Glissez vos fichiers ici</strong><span>ou cliquez pour les parcourir sur votre ordinateur</span>
+            <button type="button" id="browse" class="button ghost">Choisir mes fichiers <span aria-hidden="true">↗</span></button>
+          </div>
+          <input type="file" id="fileInput" class="visually-hidden" multiple aria-label="Ajouter des documents">
+          <div id="fileList" class="file-list" aria-live="polite"></div>
+          <div id="fileActions" class="file-actions" hidden><button type="button" class="text-button" id="addMore">+ Ajouter des fichiers</button><button type="button" class="text-button danger" id="clearFiles">Tout retirer</button></div>
+          <section id="previewPanel" class="preview-panel" hidden aria-label="Prévisualisation des pages">
+            <div class="step-heading"><span>02</span><div><strong>Prévisualiser et sélectionner</strong><small id="pageCount">Pages du document</small></div></div>
+            <div class="preview-toolbar"><span id="previewHint">Cliquez sur une page pour la sélectionner. Maj + clic sélectionne une plage.</span><div class="preview-buttons"><button type="button" class="button minor" id="selectAll">Tout sélectionner</button><button type="button" class="button minor" id="selectNone">Effacer la sélection</button></div></div>
+            <div id="pageGrid" class="page-grid" aria-live="polite"></div>
+            <p id="previewNote" class="preview-note"></p>
+          </section>
+          <div id="optionsSection" class="options-section">
+            <div class="step-heading"><span id="optionsStep">02</span><div><strong>Configurer l'opération</strong><small>Choisissez les paramètres du document final</small></div></div>
+            <div id="options" class="option-grid"></div>
+            <div class="option" id="filenameOption"><label for="filename">Nom du fichier de sortie</label><div class="filename-row"><input id="filename" type="text" autocomplete="off" placeholder="document_final"><span>.pdf</span></div><small>Vous pourrez enregistrer le résultat sous ce nom.</small></div>
+          </div>
+          <div class="finish"><div class="finish-info"><span class="finish-label">PRÊT POUR L'EXPORT</span><div id="status" role="status" aria-live="polite">Ajoutez au moins un document pour commencer.</div></div><button type="button" id="process" class="button primary" disabled>Fusionner les PDF <span aria-hidden="true">↗</span></button></div>
+          <section id="results" class="options-section" aria-label="Téléchargements" hidden>
+            <div class="file-actions" id="downloads"></div>
+          </section>
+        </section>
+        <footer id="security"><strong>Confidentialité et sécurité.</strong> Le traitement est effectué sur le serveur qui héberge cette application, sans stockage permanent des fichiers par le code de PDF Studio. Les PDF comportant des signatures numériques peuvent perdre leur validité après modification. Un serveur professionnel doit être validé par la DSI. <span>© PDF Studio</span></footer>
+      </main>
+    </div>
+  </div>
+  <dialog id="zoomDialog" aria-label="Agrandissement de la page"><div class="dialog-head"><strong id="zoomTitle">Aperçu de la page</strong><button type="button" id="zoomClose" class="button minor">Fermer ✕</button></div><div class="dialog-body" id="zoomBody"></div></dialog>
+</body>
+</html>
