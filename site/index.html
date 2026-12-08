@@ -31,7 +31,7 @@
     {id:'word',icon:'W',title:'Word vers PDF par lots',short:'Word vers PDF',description:'Convertissez jusqu’à 50 fichiers Word en PDF distincts, téléchargeables dans un ZIP.',category:'CONVERSION',extensions:['doc','docx'],multiple:true,action:'Convertir les Word en PDF',new:true}
   ];
   const $ = id => document.getElementById(id);
-  const state = {tool:TOOLS[0], files:[], selected:new Set(), lastSelected:null, order:[], pages:[], pageTotal:0, request:0, engine:false, word:false, busy:false, moving:null, resultUrls:[]};
+  const state = {tool:TOOLS[0], files:[], selected:new Set(), lastSelected:null, order:[], pages:[], pageTotal:0, request:0, engine:false, checking:false, word:false, busy:false, moving:null, resultUrls:[]};
   const safe = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const basename = s => String(s || 'document').replace(/\.(pdf|docx?|png|jpe?g)$/i, '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim() || 'document';
   const formatBytes = n => n>1048576?(n/1048576).toFixed(2)+' Mo':Math.max(1,Math.round(n/1024))+' Ko';
@@ -129,7 +129,9 @@
     $('clearFiles').disabled=state.busy;
     $('process').setAttribute('aria-busy',String(state.busy));
     const w=$('engineWarning');
-    if(!state.engine){w.hidden=false;w.textContent=location.protocol==='file:'?'Le fichier HTML a été ouvert directement. Pour utiliser les 11 outils, lancez « demarrer_windows.bat » ou « demarrer_mac_linux.sh » : le moteur local doit être démarré.': 'Le moteur de traitement est inaccessible. Vérifiez que le serveur PDF Studio est démarré (voir README). Les outils restent sélectionnables, mais aucun export n’est possible sans le moteur.';}
+    $('retryHealth').hidden=state.engine || state.checking || location.protocol==='file:';
+    if(state.checking){w.hidden=false;w.textContent='Connexion au moteur de traitement. Après une période d’inactivité, le démarrage peut prendre environ une minute.';return;}
+    if(!state.engine){w.hidden=false;w.textContent=location.protocol==='file:'?'Le fichier HTML a été ouvert directement. Pour utiliser les 11 outils, lancez « demarrer_windows.bat » ou « demarrer_mac_linux.sh » : le moteur local doit être démarré.': 'Le moteur de traitement ne répond pas. Cliquez sur « Réessayer la connexion » pour relancer la vérification.';}
     else if(state.tool.id==='word'&&!state.word){w.hidden=false;w.textContent='La conversion Word nécessite LibreOffice sur le serveur. Les dix autres outils PDF restent utilisables. Installez LibreOffice pour activer Word vers PDF.';}
     else w.hidden=true;
   }
@@ -199,7 +201,6 @@
     try{const response=await api('/api/page',{page:number},true);const data=await response.json();if(!dialog.open)return;const img=new Image();img.src='data:image/jpeg;base64,'+data.image;img.alt='Aperçu agrandi de la page '+number;$('zoomBody').replaceChildren(img);}
     catch(e){$('zoomBody').textContent='Impossible de charger la page : '+e.message;}
   }
-  function downloadBlob(data,filename){const url=URL.createObjectURL(data);const a=document.createElement('a');a.style.display='none';a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),20000);}
   function clearResults() {
     for (const url of state.resultUrls) URL.revokeObjectURL(url);
     state.resultUrls=[];
@@ -215,6 +216,7 @@
     link.download=filename;
     link.textContent=label;
     $('downloads').append(link);
+    return link;
   }
   async function wordDownloads(blob, filename) {
     if (blob.type==='application/pdf') {
@@ -264,17 +266,51 @@
         await wordDownloads(blob,filename);
         status('Conversion terminée. Vos PDF sont prêts à télécharger.','success');
       } else {
-        downloadBlob(blob,filename);
-        status(`Téléchargement de « ${filename} » lancé.`,'success');
+        const link=resultLink(blob,filename);
+        $('results').hidden=false;
+        link.click();
+        status(`« ${filename} » est prêt. Le lien reste disponible ci-dessous.`,'success');
       }
     }catch(e){status(e.message,'error');}
     finally{state.busy=false;updateControls();}
   }
   async function health(){
-    try{const result=await fetch('/api/health',{cache:'no-store'});if(!result.ok)throw Error('Moteur hors ligne');const h=await result.json();state.engine=!!h.ready;state.word=!!h.word;}
-    catch{state.engine=false;state.word=false;}
-    $('healthDot').className='dot '+(state.engine?'ready':'failed');$('healthLabel').textContent=state.engine?'Moteur documentaire disponible':'Moteur hors ligne';
-    updateControls();if(isPdfPreview()&&state.engine)preview();
+    if(state.checking || location.protocol==='file:')return;
+    state.checking=true;
+    $('healthDot').className='dot loading';
+    $('healthLabel').textContent='Connexion au moteur…';
+    updateControls();
+
+    const deadline=Date.now()+120000;
+    let delay=1000;
+    while(Date.now()<deadline){
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),Math.min(15000,deadline-Date.now()));
+      try{
+        const result=await fetch('/api/health',{cache:'no-store',signal:controller.signal});
+        if(result.ok && result.headers.get('Content-Type')?.includes('application/json')){
+          const health=await result.json();
+          if(health.ready===true){
+            state.engine=true;
+            state.word=health.word===true;
+            break;
+          }
+        }
+      }catch{
+        // A sleeping service or temporary network error can recover on the next attempt.
+      }finally{
+        clearTimeout(timeout);
+      }
+      const remaining=deadline-Date.now();
+      if(remaining>0)await new Promise(resolve=>setTimeout(resolve,Math.min(delay,remaining)));
+      delay=Math.min(delay*2,5000);
+    }
+
+    state.checking=false;
+    $('healthDot').className='dot '+(state.engine?'ready':'failed');
+    $('healthLabel').textContent=state.engine?'Moteur documentaire disponible':'Moteur hors ligne';
+    updateControls();
+    if(isPdfPreview()&&state.engine)preview();
   }
   function init(){
     $('dropArea').addEventListener('click',e=>{if(!e.target.closest('#browse'))$('fileInput').click()});
@@ -290,7 +326,14 @@
     $('selectAll').addEventListener('click',()=>{state.selected=new Set(state.order);refreshSelection();});$('selectNone').addEventListener('click',()=>{state.selected.clear();refreshSelection();});
     $('process').addEventListener('click',process);$('zoomClose').addEventListener('click',()=>$('zoomDialog').close());
     $('zoomDialog').addEventListener('click',e=>{if(e.target===$('zoomDialog'))$('zoomDialog').close();});
-    chooseTool('merge');health();
+    $('retryHealth').addEventListener('click',health);
+    chooseTool('merge');
+    if(location.protocol==='file:'){
+      $('healthDot').className='dot failed';
+      $('healthLabel').textContent='Moteur hors ligne';
+    }else{
+      health();
+    }
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
@@ -322,7 +365,8 @@
         </section>
         <section class="workspace" aria-labelledby="toolTitle">
           <div class="workspace-heading"><div class="active-icon" id="activeIcon" aria-hidden="true">⇄</div><div><div class="overline" id="toolCategory">MANIPULATION PDF</div><h2 id="toolTitle">Fusionner des PDF</h2><p id="toolDescription">Assemblez plusieurs PDF dans l’ordre de votre choix.</p></div></div>
-          <div id="engineWarning" class="engine-warning" role="alert" hidden></div>
+          <div id="engineWarning" class="engine-warning" role="status" hidden></div>
+          <button type="button" id="retryHealth" class="button minor" hidden>Réessayer la connexion</button>
           <div class="step-heading"><span>01</span><div><strong>Importer des documents</strong><small id="acceptedFormats">Fichiers PDF</small></div></div>
           <div id="dropArea" class="drop-area" tabindex="0" role="button" aria-label="Choisir des fichiers ou déposer des documents">
             <div class="upload-icon" aria-hidden="true">↑</div>
